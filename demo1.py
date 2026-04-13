@@ -2,29 +2,25 @@ import torch
 
 
 def main():
-    model_dir = "FunAudioLLM/Fun-ASR-Nano-2512"
-    device = (
-        "cuda:0"
-        if torch.cuda.is_available()
-        else "mps"
-        if torch.backends.mps.is_available()
-        else "cpu"
-    )
+    model_dir = "./models/Fun-ASR-Nano-2512"
+    device = "cuda:0"
 
     from funasr import AutoModel
 
     model = AutoModel(
         model=model_dir,
-        trust_remote_code=True,
+        trust_remote_code=False,
         remote_code="./model.py",
         device=device,
         # hub：download models from ms (for ModelScope) or hf (for Hugging Face).
-        hub="ms"
+        hub="ms",
+        disable_update=True
     )
 
-    wav_path = f"{model.model_path}/example/zh.mp3"
+    # wav_path = f"{model.model_path}/example/zh.mp3"
+    wav_path2 = "./audio_data_for_test/vad_speech_1_20260408_074440_600000ms.wav"
     res = model.generate(
-        input=[wav_path],
+        input=[wav_path2],
         cache={},
         batch_size=1,
         hotwords=["开放时间"],
@@ -41,13 +37,14 @@ def main():
 
     model = AutoModel(
         model=model_dir,
-        trust_remote_code=True,
-        vad_model="fsmn-vad",
+        trust_remote_code=False,
+        # vad_model="fsmn-vad",
         vad_kwargs={"max_single_segment_time": 30000},
         remote_code="./model.py",
         device=device,
+        disable_update=True
     )
-    res = model.generate(input=[wav_path], cache={}, batch_size=1)
+    res = model.generate(input=[wav_path2], cache={}, batch_size=1)
     text = res[0]["text"]
     print(text)
 

@@ -71,3 +71,11 @@ htmlcov/
 # FunASR specific
 *.log
 *.cache
+
+
+cuda-repo-wsl-ubuntu-12-6-local_12.6.2-1_amd64.deb
+audio_data_for_test
+docs
+
+wheels-for-local-py10-torch2.11-cu126
+
