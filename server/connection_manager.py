@@ -32,7 +32,12 @@ class ConnectionState:
         self.websocket = websocket
         self.config = {}  # 客户端配置 (hotwords, itn 等)
         self.audio_buffer = AudioBuffer(chunk_duration=chunk_duration)
-        self.vad = VADProcessor(silence_buffer_ms=ServerConfig.VAD_SILENCE_BUFFER)
+        self.vad = VADProcessor(
+            device=ServerConfig.DEVICE,
+            max_end_silence_time=ServerConfig.VAD_MAX_END_SILENCE_TIME,
+            speech_to_sil_time_thres=ServerConfig.VAD_SPEECH_TO_SIL_TIME_THRES,
+            max_single_segment_time=ServerConfig.VAD_MAX_SINGLE_SEGMENT_TIME,
+        )
         self.prev_text = ""  # 流式累积文本
         self.is_speaking = True  # 是否继续说话
         self.client_id = id(websocket)  # 客户端唯一标识
