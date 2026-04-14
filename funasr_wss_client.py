@@ -276,9 +276,8 @@ async def message(id):
                 print(f"\r{id}: [流式] {text}")
             elif mode == "2pass-offline":
                 # 最终结果，更新并打印
-                text_print_final = text
                 # os.system("clear")
-                print(f"\r{id}: [最终] {text_print_final}")
+                print(f"\r{id}: [最终] {text}")
             elif mode == "online":
                 # os.system("clear")
                 print(f"\r{id}: [online] {text}")

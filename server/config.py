@@ -30,5 +30,3 @@ class ServerConfig:
     
     # 日志配置
     LOG_LEVEL = "INFO"
-
-    
