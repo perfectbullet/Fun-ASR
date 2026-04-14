@@ -7,3 +7,10 @@ whisper_normalizer
 pyopenjtalk-plus
 compute-wer
 openai-whisper
+
+# WebSocket 服务依赖
+fastapi==0.135.3
+uvicorn[standard]==0.44.0
+websockets==16.0
+pydantic==2.13.0
+

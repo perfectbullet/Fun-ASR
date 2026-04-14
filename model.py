@@ -9,7 +9,7 @@ from typing import Union
 
 import torch
 import torch.nn as nn
-
+from funasr import AutoModel
 from funasr.metrics.compute_acc import compute_accuracy
 from funasr.register import tables
 from funasr.train_utils.device_funcs import force_gatherable, to_device
@@ -739,12 +739,10 @@ class FunASRNano(nn.Module):
 
     @staticmethod
     def from_pretrained(model: str = None, **kwargs):
-        from funasr import AutoModel
-
         model, kwargs = AutoModel.build_model(
             model=model, 
-            trust_remote_code=False, 
+            trust_remote_code=False,
             **kwargs
-            )
+        )
 
         return model, kwargs
