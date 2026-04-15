@@ -3,6 +3,10 @@ VAD (Voice Activity Detection) 语音活动检测处理器
 
 使用 funasr 内置的 fsmn-vad 模型检测语音开始和结束
 重构版本：移除应用层参数，只使用 VAD 模型参数
+
+架构说明：
+- VADModel: 单例 VAD 模型（所有连接共享，类似 ASREngine）
+- VADProcessor: 每连接独立的处理器（维护独立状态，类似 ConnectionState.prev_text）
 """
 import logging
 import tempfile
@@ -18,14 +22,115 @@ from funasr import AutoModel
 logger = logging.getLogger(__name__)
 
 
+class VADModel:
+    """
+    VAD 模型单例（所有连接共享）
+
+    类似 ASREngine，负责模型推理，不维护连接状态
+    """
+
+    _instance = None
+    _model = None
+    _initialized = False
+
+    def __new__(cls):
+        """确保单例模式"""
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+        return cls._instance
+
+    @classmethod
+    def load_model(
+        cls,
+        device: str = "cuda:0",
+        max_end_silence_time: int = 2500,
+        speech_to_sil_time_thres: int = 300,
+        max_single_segment_time: int = 30000,
+    ):
+        """
+        加载 VAD 模型（仅一次）
+
+        Args:
+            device: 运行设备
+            max_end_silence_time: VAD 模型 - 连续静音多久触发分段（毫秒）
+            speech_to_sil_time_thres: VAD 模型 - 从语音到静音需要的时间（毫秒）
+            max_single_segment_time: VAD 模型 - 单段最大时长（毫秒）
+        """
+        if cls._initialized:
+            return
+
+        try:
+            logger.info(f"Loading VAD model on {device} (shared singleton)...")
+            logger.info(f"VAD parameters: max_end_silence_time={max_end_silence_time}ms, "
+                       f"speech_to_sil_time_thres={speech_to_sil_time_thres}ms, "
+                       f"max_single_segment_time={max_single_segment_time}ms")
+            print(f"Loading VAD model on {device} (shared singleton)...")
+            print(f"VAD parameters: max_end_silence_time={max_end_silence_time}ms, "
+                       f"speech_to_sil_time_thres={speech_to_sil_time_thres}ms, "
+                       f"max_single_segment_time={max_single_segment_time}ms")
+
+            cls._model = AutoModel(
+                model="fsmn-vad",
+                device=device,
+                disable_pbar=True,
+                max_end_silence_time=max_end_silence_time,
+                speech_to_sil_time_thres=speech_to_sil_time_thres,
+                max_single_segment_time=max_single_segment_time,
+            )
+            cls._initialized = True
+            logger.info("VAD model loaded successfully (shared singleton)")
+
+            # 【调试】保存 VAD 配置
+            cls._save_debug_config(
+                device=device,
+                max_end_silence_time=max_end_silence_time,
+                speech_to_sil_time_thres=speech_to_sil_time_thres,
+                max_single_segment_time=max_single_segment_time,
+            )
+
+        except Exception as e:
+            logger.error(f"Failed to load VAD model: {e}")
+            raise
+
+    @classmethod
+    def get_model(cls):
+        """获取 VAD 模型实例"""
+        if not cls._initialized:
+            raise RuntimeError("VAD model not loaded. Call load_model() first.")
+        return cls._model
+
+    @classmethod
+    def _save_debug_config(cls, device: str, max_end_silence_time: int,
+                          speech_to_sil_time_thres: int, max_single_segment_time: int):
+        """保存 VAD 配置到调试文件"""
+        vad_config = {
+            "device": device,
+            "vad_model_params": {
+                "max_end_silence_time": max_end_silence_time,
+                "speech_to_sil_time_thres": speech_to_sil_time_thres,
+                "max_single_segment_time": max_single_segment_time,
+            },
+            "timestamp": time.time(),
+        }
+        with open("debug_vad_config.json", "w", encoding="utf-8") as f:
+            json.dump(vad_config, f, ensure_ascii=False, indent=2)
+        logger.debug("VAD config saved to debug_vad_config.json")
+
+
 class VADProcessor:
     """
     VAD 语音活动检测处理器（重构版）
+
+    架构说明：
+    - 使用共享的 VADModel 单例进行推理（类似 ASREngine）
+    - 维护每个连接的独立状态（类似 ConnectionState.prev_text）
+    - 状态包括：segments, last_end_time, _debug_counter
 
     核心改进：
     1. 移除应用层参数（silence_buffer_ms, min_audio_duration）
     2. 只使用 VAD 模型参数（通过 vad_kwargs 传递）
     3. 简化触发逻辑：VAD 返回分段 → 直接触发 offline
+    4. 使用共享模型，避免每个连接重复加载
     """
 
     def __init__(
@@ -44,66 +149,25 @@ class VADProcessor:
             speech_to_sil_time_thres: VAD 模型 - 从语音到静音需要的时间（毫秒）
             max_single_segment_time: VAD 模型 - 单段最大时长（毫秒）
         """
-        self.device = device
-        # VAD 模型参数
+        # 保存 VAD 参数（用于触发逻辑）
         self.max_end_silence_time = max_end_silence_time
         self.speech_to_sil_time_thres = speech_to_sil_time_thres
         self.max_single_segment_time = max_single_segment_time
 
-        # 运行时状态
-        self.vad_model = None
+        # 🔥 每连接独立的运行时状态（不包含模型）
         self.segments: List[List[int]] = []  # VAD 分段结果 [[start_ms, end_ms], ...]
         self.last_end_time = 0  # 上次检测到的语音结束时间
-        self._model_loaded = False
         self._debug_counter = 0  # 调试用：计数器
 
-    def load_model(self):
-        """加载 VAD 模型（在服务启动时调用）"""
-        if self._model_loaded:
-            return
+        # 确保 VAD 模型已加载（共享单例）
+        VADModel.load_model(
+            device=device,
+            max_end_silence_time=max_end_silence_time,
+            speech_to_sil_time_thres=speech_to_sil_time_thres,
+            max_single_segment_time=max_single_segment_time,
+        )
 
-        try:
-            logger.info(f"Loading VAD model on {self.device}...")
-            logger.info(f"VAD parameters: max_end_silence_time={self.max_end_silence_time}ms, "
-                       f"speech_to_sil_time_thres={self.speech_to_sil_time_thres}ms, "
-                       f"max_single_segment_time={self.max_single_segment_time}ms")
-            print(f"Loading VAD model on {self.device}...")
-            print(f"VAD parameters: max_end_silence_time={self.max_end_silence_time}ms, "
-                       f"speech_to_sil_time_thres={self.speech_to_sil_time_thres}ms, "
-                       f"max_single_segment_time={self.max_single_segment_time}ms")
-            self.vad_model = AutoModel(
-                model="fsmn-vad",
-                device=self.device,
-                disable_pbar=True,
-                # 🔥 关键：直接传递参数，不是通过 vad_kwargs
-                max_end_silence_time=self.max_end_silence_time,
-                speech_to_sil_time_thres=self.speech_to_sil_time_thres,
-                max_single_segment_time=self.max_single_segment_time,
-            )
-            self._model_loaded = True
-            logger.info("VAD model loaded successfully")
 
-            # 【调试】保存 VAD 配置
-            self._save_debug_config()
-
-        except Exception as e:
-            logger.error(f"Failed to load VAD model: {e}")
-            raise
-
-    def _save_debug_config(self):
-        """保存 VAD 配置到调试文件"""
-        vad_config = {
-            "device": self.device,
-            "vad_model_params": {
-                "max_end_silence_time": self.max_end_silence_time,
-                "speech_to_sil_time_thres": self.speech_to_sil_time_thres,
-                "max_single_segment_time": self.max_single_segment_time,
-            },
-            "timestamp": time.time(),
-        }
-        with open("debug_vad_config.json", "w", encoding="utf-8") as f:
-            json.dump(vad_config, f, ensure_ascii=False, indent=2)
-        logger.debug("VAD config saved to debug_vad_config.json")
 
     def process(self, audio_tensor: torch.Tensor, sample_rate: int = 16000) -> Optional[str]:
         """
@@ -117,8 +181,6 @@ class VADProcessor:
             "speech_end": 检测到语音结束（触发 offline 识别）
             None: 无状态变化
         """
-        self.load_model()
-
         audio_duration_ms = int(len(audio_tensor) / sample_rate * 1000)
 
         # 简化：只有当音频长度 ≥ 500ms 时才进行 VAD 检测
@@ -131,8 +193,11 @@ class VADProcessor:
             tmp_path = self._save_temp_wav(audio_tensor, sample_rate)
 
             try:
+                # 获取共享 VAD 模型
+                vad_model = VADModel.get_model()
+
                 # 调用 VAD 模型
-                result = self.vad_model.generate(
+                result = vad_model.generate(
                     input=tmp_path,
                     cache={},
                     batch_size=1

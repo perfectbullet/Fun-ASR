@@ -275,7 +275,6 @@ def main():
             speech_to_sil_time_thres=args.speech_to_sil_thres,
             max_single_segment_time=args.max_segment_time,
         )
-        vad_processor.load_model()
         print(f"✅ VAD 处理器初始化成功")
 
         # 3. 模拟流式处理

@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-04-15T09:19:24.966578",
+  "timestamp": "2026-04-15T14:24:51.211019",
   "host": "192.168.8.233:10095",
   "mode": "2pass",
   "total_connections": 3,
@@ -10,9 +10,9 @@
       "audio_file": "audio_data_for_test/math_example.wav",
       "success": true,
       "final_result": "X平方减去十二乘以X加上二十小于零的解集",
-      "duration": 10.176621913909912,
-      "connection_time": 0.027652263641357422,
-      "first_result_time": 0.0,
+      "duration": 5.945032119750977,
+      "connection_time": 0.022225618362426758,
+      "first_result_time": 0.8280124664306641,
       "error_message": null,
       "online_results_count": 8
     },
@@ -21,9 +21,9 @@
       "audio_file": "audio_data_for_test/math_example.wav",
       "success": true,
       "final_result": "X平方减去十二乘以X加上二十小于零的解集",
-      "duration": 10.153005838394165,
-      "connection_time": 0.007111310958862305,
-      "first_result_time": 0.0,
+      "duration": 5.92760968208313,
+      "connection_time": 0.00602269172668457,
+      "first_result_time": 0.8115324974060059,
       "error_message": null,
       "online_results_count": 8
     },
@@ -32,9 +32,9 @@
       "audio_file": "audio_data_for_test/math_example.wav",
       "success": true,
       "final_result": "X平方减去十二乘以X加上二十小于零的解集",
-      "duration": 10.152904748916626,
-      "connection_time": 0.007186412811279297,
-      "first_result_time": 0.0,
+      "duration": 5.927197694778442,
+      "connection_time": 0.006078958511352539,
+      "first_result_time": 1.014314889907837,
       "error_message": null,
       "online_results_count": 8
     }

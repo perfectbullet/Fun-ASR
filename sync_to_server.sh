@@ -16,6 +16,7 @@ NC='\033[0m' # No Color
 # 选项
 DRY_RUN=false
 VERBOSE=true
+RESTART_SERVER=false
 
 # 解析参数
 while [[ $# -gt 0 ]]; do
@@ -23,6 +24,11 @@ while [[ $# -gt 0 ]]; do
         -n|--dry-run)
             DRY_RUN=true
             echo -e "${YELLOW}=== DRY RUN 模式: 不会实际同步 ===${NC}\n"
+            shift
+            ;;
+        -r|--restart)
+            RESTART_SERVER=true
+            echo -e "${YELLOW}=== 同步后将重启服务器 ===${NC}\n"
             shift
             ;;
         -v|--verbose)
@@ -34,12 +40,14 @@ while [[ $# -gt 0 ]]; do
             echo ""
             echo "选项:"
             echo "  -n, --dry-run    预览模式，不实际同步"
+            echo "  -r, --restart    同步后重启服务器"
             echo "  -v, --verbose    显示详细输出"
             echo "  -h, --help       显示此帮助信息"
             echo ""
             echo "示例:"
             echo "  $0              # 正常同步"
             echo "  $0 -n           # 预览将要同步的文件"
+            echo "  $0 -r           # 同步并重启服务器"
             echo "  $0 -v           # 显示详细同步信息"
             exit 0
             ;;
@@ -151,6 +159,19 @@ if [ $EXIT_CODE -eq 0 ]; then
         echo -e "${YELLOW}=== DRY RUN 完成 ===${NC}"
     else
         echo -e "${GREEN}=== 同步成功! ===${NC}"
+
+        # 重启服务器
+        if [ "$RESTART_SERVER" = true ]; then
+            echo ""
+            echo -e "${YELLOW}=== 重启服务器... ===${NC}"
+            ssh $SERVER_HOST "bash $SERVER_PATH/restart_server.sh"
+            if [ $? -eq 0 ]; then
+                echo -e "${GREEN}=== 服务器重启成功! ===${NC}"
+            else
+                echo -e "${RED}=== 服务器重启失败! ===${NC}"
+                exit 1
+            fi
+        fi
     fi
 else
     echo -e "${RED}=== 同步失败 (退出码: $EXIT_CODE) ===${NC}"

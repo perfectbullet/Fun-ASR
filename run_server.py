@@ -16,6 +16,7 @@ from server.config import ServerConfig
 from server.websocket_server import WebSocketServer
 from server.asr_engine import ASREngine
 from server.connection_manager import ConnectionManager, ConnectionState
+from server.vad_processor import VADModel
 
 # 配置日志
 logging.basicConfig(
@@ -53,15 +54,16 @@ def create_app(config: ServerConfig):
     # 预加载 VAD 模型（为第一个连接做准备）
     logger.info("Preloading VAD model...")
     try:
-        # 创建一个临时连接状态来预加载 VAD
-        from unittest.mock import Mock
-        mock_ws = Mock()
-        mock_state = ConnectionState(mock_ws, chunk_duration=config.CHUNK_DURATION)
-        # 触发 VAD 模型加载
-        mock_state.vad.load_model()
-        logger.info("VAD model preloaded")
+        VADModel.load_model(
+            device=config.DEVICE,
+            max_end_silence_time=config.VAD_MAX_END_SILENCE_TIME,
+            speech_to_sil_time_thres=config.VAD_SPEECH_TO_SIL_TIME_THRES,
+            max_single_segment_time=config.VAD_MAX_SINGLE_SEGMENT_TIME,
+        )
+        logger.info("VAD model preloaded successfully")
     except Exception as e:
         logger.warning(f"VAD model preload failed (will load on first connection): {e}")
+        raise e
 
     @app.get("/")
     async def root():
