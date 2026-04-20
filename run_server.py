@@ -17,13 +17,16 @@ from server.websocket_server import WebSocketServer
 from server.asr_engine import ASREngine
 from server.connection_manager import ConnectionManager, ConnectionState
 from server.vad_processor import VADModel
+from server.logger import setup_logger, UVICORN_LOG_CONFIG
 
-# 配置日志
+# 配置根日志（所有模块继承此配置）
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
 )
-logger = logging.getLogger(__name__)
+
+logger = setup_logger(__name__)
 
 
 def create_app(config: ServerConfig):
@@ -138,7 +141,8 @@ def main():
         host=args.host,
         port=args.port,
         workers=args.workers,
-        log_level=args.log_level.lower()
+        log_level=args.log_level.lower(),
+        log_config=UVICORN_LOG_CONFIG
     )
 
 

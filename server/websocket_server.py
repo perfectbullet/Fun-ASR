@@ -3,14 +3,14 @@ WebSocket 服务主入口
 
 实现 2pass 模式的 WebSocket 语音识别服务
 """
-import logging
 from fastapi import WebSocket, WebSocketDisconnect
 
 from .asr_engine import ASREngine
 from .connection_manager import ConnectionManager, ConnectionState
 from .protocol import FunASRProtocol
+from .logger import get_logger
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class WebSocketServer:
@@ -94,10 +94,11 @@ class WebSocketServer:
         """
         # 解析配置
         config = self.protocol.parse_config(json_str)
+        logger.info(f"Client {state.client_id} config updated: json_str={json_str}")
         state.config.update(config)
         state.is_speaking = config.get("is_speaking", True)
 
-        logger.debug(f"Client {state.client_id} config updated: is_speaking={state.is_speaking}")
+        logger.info(f"Client {state.client_id} config updated: is_speaking={state.is_speaking}")
 
         # 收到结束信号 → 触发 offline 识别
         if not state.is_speaking:
@@ -152,14 +153,15 @@ class WebSocketServer:
                 # 解析热词
                 hotwords = state.config.get("hotwords", "")
                 itn = state.config.get("itn", True)
-
+                logger.info(f"_process_online hotwords is {hotwords}, prev_text is {state.prev_text}")
                 # 流式识别
-                text, _ = self.asr.process_stream(
-                    cum_audio,
-                    prev_text=state.prev_text,
-                    hotwords=hotwords,
-                    itn=itn
-                )
+                text = ""
+                # text, _ = self.asr.process_stream(
+                #     cum_audio,
+                #     prev_text=state.prev_text,
+                #     hotwords=hotwords,
+                #     itn=itn
+                # )
 
                 # 更新累积文本
                 state.prev_text = text
@@ -201,7 +203,7 @@ class WebSocketServer:
             # 解析热词
             hotwords = state.config.get("hotwords", "")
             itn = state.config.get("itn", True)
-
+            logger.info(f"_send_offline_result hotwords is {hotwords}， itn is {itn}")
             # 离线识别
             final_text = self.asr.process_final(
                 full_audio,
@@ -218,7 +220,7 @@ class WebSocketServer:
                 mode="2pass-offline"
             )
             await websocket.send_text(response)
-            logger.info(f"Client {state.client_id}: sent offline result: {final_text[:50]}...")
+            logger.info(f"Client {state.client_id}: sent offline result: {final_text}")
 
         except Exception as e:
             logger.error(f"Error in offline processing for client {state.client_id}: {e}")

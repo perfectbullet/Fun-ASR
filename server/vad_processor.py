@@ -8,7 +8,6 @@ VAD (Voice Activity Detection) 语音活动检测处理器
 - VADModel: 单例 VAD 模型（所有连接共享，类似 ASREngine）
 - VADProcessor: 每连接独立的处理器（维护独立状态，类似 ConnectionState.prev_text）
 """
-import logging
 import tempfile
 import json
 import time
@@ -18,8 +17,9 @@ import numpy as np
 import torch
 from typing import Optional, List, Dict, Any
 from funasr import AutoModel
+from .logger import get_logger
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class VADModel:

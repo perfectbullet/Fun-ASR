@@ -3,11 +3,12 @@ ASR 引擎封装
 
 封装 FunASRNano 模型，提供流式和离线推理接口
 """
-import logging
 import torch
 from typing import Dict, Any, Tuple, Optional, List
 from model import FunASRNano
-logger = logging.getLogger(__name__)
+from .logger import get_logger
+
+logger = get_logger(__name__)
 
 
 class ASREngine:
@@ -39,6 +40,7 @@ class ASREngine:
 
         try:
             logger.info(f"Loading ASR model from {self.model_dir} on {self.device}...")
+            
             self.model, self.kwargs = FunASRNano.from_pretrained(
                 model=self.model_dir,
                 device=self.device,
@@ -92,49 +94,44 @@ class ASREngine:
         Returns:
             (识别文本, 完整结果字典)
         """
-        self._load_model()
+        # self._load_model()
+        
+        # results, meta_data = self.model.inference(
+        #     data_in=[audio_tensor],
+        #     prev_text=prev_text,
+        #     hotwords=hotwords,
+        #     itn=itn,
+        #     language=language,
+        #     **self.kwargs
+        # )
+        # 按时间撮保存 results 为json文件用于观察推理结果
+        # if results and len(results) > 0:
+        #     text = results[0].get("text", "")
 
-        # 解析热词
-        hotwords_list = self._parse_hotwords(hotwords)
-
-        try:
-            results, meta_data = self.model.inference(
-                data_in=[audio_tensor],
-                prev_text=prev_text,
-                hotwords=hotwords_list,
-                itn=itn,
-                language=language,
-                **self.kwargs
-            )
-            # 按时间撮保存 results 为json文件用于观察推理结果
-            if results and len(results) > 0:
-                text = results[0].get("text", "")
-
-                # 【调试】保存推理结果
-                import json
-                import time
-                debug_data = {
-                    "timestamp": time.time(),
-                    "audio_length_samples": len(audio_tensor),
-                    "audio_duration_sec": round(len(audio_tensor) / 16000, 3),
-                    "prev_text": prev_text,
-                    "prev_text_length": len(prev_text),
-                    "result_text": text,
-                    "result_text_length": len(text),
-                    "text_delta": text[len(prev_text):] if text.startswith(prev_text) else f"[not prefix, delta estimation: {text[:20]}...]",
-                    "hotwords": hotwords_list,
-                    "itn": itn,
-                    "language": language,
-                }
-                with open("debug_asr_stream_results.jsonl", "a", encoding="utf-8") as f:
-                    f.write(json.dumps(debug_data, ensure_ascii=False) + "\n")
-
-                return text, results[0]
-            return "", {}
-
-        except Exception as e:
-            logger.error(f"Stream processing error: {e}")
-            return "", {}
+        #     # 【调试】保存推理结果
+        #     import json
+        #     import time
+        #     debug_data = {
+        #         "timestamp": time.time(),
+        #         "audio_length_samples": len(audio_tensor),
+        #         "audio_duration_sec": round(len(audio_tensor) / 16000, 3),
+        #         "prev_text": prev_text,
+        #         "prev_text_length": len(prev_text),
+        #         "result_text": text,
+        #         "result_text_length": len(text),
+        #         "text_delta": text[len(prev_text):] if text.startswith(prev_text) else f"[not prefix, delta estimation: {text[:20]}...]",
+        #         "hotwords": hotwords,
+        #         "itn": itn,
+        #         "language": language,
+        #     }
+        #     with open("debug_asr_stream_results.jsonl", "a", encoding="utf-8") as f:
+        #         f.write(json.dumps(debug_data, ensure_ascii=False) + "\n")
+        #     with open("debug_asr_stream_inference_results.jsonl", "a", encoding="utf-8") as f:
+        #         f.write(json.dumps(results, ensure_ascii=False) + "\n")
+        #     logger.info(f"process_stream text is: {text}")
+        #     return text, results[0]
+        logger.info("process_stream text is empty")
+        return "", {}
 
     def process_final(
         self,
@@ -159,15 +156,14 @@ class ASREngine:
         """
         self._load_model()
 
-        # 解析热词
-        hotwords_list = self._parse_hotwords(hotwords)
-
+        # 从文件加载热词
+        hotwords = self._load_hotwords_from_file()
+        # hotwords = ["不等式", "求函数", "化简", "已知函数", "集合", "打断一下", "设函数", "已知"]
+        logger.info(f"hotwords_list len is {len(hotwords)}")
         try:
             results, meta_data = self.model.inference(
                 data_in=[audio_tensor],
-                hotwords=hotwords_list,
-                itn=itn,
-                language=language,
+                hotwords=hotwords,
                 **self.kwargs
             )
 
@@ -178,6 +174,28 @@ class ASREngine:
         except Exception as e:
             logger.error(f"Final processing error: {e}")
             return ""
+
+    def _load_hotwords_from_file(self, filepath: str = "math_keywords_weighted.txt") -> List[str]:
+        """
+        从文件加载热词列表
+
+        Args:
+            filepath: 热词文件路径，每行一个热词
+
+        Returns:
+            热词列表
+        """
+        try:
+            with open(filepath, "r", encoding="utf-8") as f:
+                hotwords = [line.strip() for line in f if line.strip()]
+            logger.info(f"Loaded {len(hotwords)} hotwords from {filepath}")
+            return hotwords
+        except FileNotFoundError:
+            logger.warning(f"Hotwords file {filepath} not found, using empty list")
+            return []
+        except Exception as e:
+            logger.error(f"Error loading hotwords file: {e}")
+            return []
 
     def _parse_hotwords(self, hotwords_str: Optional[str]) -> List[str]:
         """

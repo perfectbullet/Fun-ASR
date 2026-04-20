@@ -36,21 +36,9 @@ class FunASRProtocol:
             "wav_format": "pcm"
         }
         """
-        try:
-            data = json.loads(json_str)
-        except json.JSONDecodeError as e:
-            # 解析失败，返回默认配置
-            return {
-                "mode": "2pass",
-                "hotwords": "",
-                "itn": True,
-                "wav_name": "unknown",
-                "is_speaking": True,
-            }
-
-        return {
+        data = json.loads(json_str)
+        result = {
             "mode": data.get("mode", "2pass"),
-            "hotwords": data.get("hotwords", ""),
             "itn": data.get("itn", True),
             "wav_name": data.get("wav_name", "unknown"),
             "is_speaking": data.get("is_speaking", True),
@@ -62,6 +50,12 @@ class FunASRProtocol:
             "audio_fs": data.get("audio_fs", 16000),
             "wav_format": data.get("wav_format", "pcm"),
         }
+
+        # 只有当客户端明确提供 hotwords 时才更新，否则保留 ConnectionState 的默认值
+        if "hotwords" in data:
+            result["hotwords"] = data["hotwords"]
+
+        return result
 
     @staticmethod
     def encode_result(text: str, wav_name: str, is_final: bool, mode: str = "2pass-online") -> str:

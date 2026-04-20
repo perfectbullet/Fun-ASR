@@ -3,15 +3,16 @@
 
 管理每个 WebSocket 连接的独立状态
 """
-import logging
+
 from typing import Dict, Optional
 from fastapi import WebSocket
 
 from .audio_buffer import AudioBuffer
 from .vad_processor import VADProcessor
 from .config import ServerConfig
+from .logger import get_logger
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class ConnectionState:
@@ -30,7 +31,7 @@ class ConnectionState:
             chunk_duration: 音频分块时长（秒）
         """
         self.websocket = websocket
-        self.config = {}  # 客户端配置 (hotwords, itn 等)
+        self.config = {"hotwords": ["化简", "集合"]}  # 客户端配置 (hotwords, itn 等)
         self.audio_buffer = AudioBuffer(chunk_duration=chunk_duration)
         self.vad = VADProcessor(
             device=ServerConfig.DEVICE,
@@ -78,7 +79,7 @@ class ConnectionManager:
             创建的连接状态对象
         """
         # 检查客户端请求的子协议
-        requested_subprotocols = websocket.scope.get('subprotocols', [])
+        requested_subprotocols = websocket.scope.get("subprotocols", [])
         logger.debug(f"Client requested subprotocols: {requested_subprotocols}")
 
         # 如果客户端请求了 "binary"，则使用它；否则不指定子协议
@@ -92,7 +93,9 @@ class ConnectionManager:
 
         state = ConnectionState(websocket, chunk_duration=self.chunk_duration)
         self.connections[websocket] = state
-        logger.info(f"Client {state.client_id} connected. Total connections: {len(self.connections)}")
+        logger.info(
+            f"Client {state.client_id} connected. Total connections: {len(self.connections)}"
+        )
         return state
 
     def disconnect(self, websocket: WebSocket) -> Optional[ConnectionState]:
@@ -107,7 +110,9 @@ class ConnectionManager:
         """
         state = self.connections.pop(websocket, None)
         if state:
-            logger.info(f"Client {state.client_id} disconnected. Total connections: {len(self.connections)}")
+            logger.info(
+                f"Client {state.client_id} disconnected. Total connections: {len(self.connections)}"
+            )
         return state
 
     def get_state(self, websocket: WebSocket) -> Optional[ConnectionState]:
