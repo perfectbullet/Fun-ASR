@@ -153,7 +153,8 @@ class WebSocketServer:
                 # 解析热词
                 hotwords = state.config.get("hotwords", "")
                 itn = state.config.get("itn", True)
-                logger.info(f"_process_online hotwords is {hotwords}, prev_text is {state.prev_text}")
+                # logger.info(f"_process_online hotwords is {hotwords}, prev_text is {state.prev_text}")
+                logger.info(f"get cum_audio len is {len(cum_audio)}")
                 # 流式识别
                 text = ""
                 # text, _ = self.asr.process_stream(
@@ -200,17 +201,10 @@ class WebSocketServer:
             return
 
         try:
-            # 解析热词
-            hotwords = state.config.get("hotwords", "")
-            itn = state.config.get("itn", True)
-            logger.info(f"_send_offline_result hotwords is {hotwords}， itn is {itn}")
             # 离线识别
             final_text = self.asr.process_final(
                 full_audio,
-                hotwords=hotwords,
-                itn=itn
             )
-
             # 发送最终结果
             wav_name = state.config.get("wav_name", "unknown")
             response = self.protocol.encode_result(

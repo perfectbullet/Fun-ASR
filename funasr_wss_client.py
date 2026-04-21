@@ -9,6 +9,7 @@ import argparse
 import json
 import traceback
 from multiprocessing import Process
+from queue import Queue
 
 # from funasr.fileio.datadir_writer import DatadirWriter
 
@@ -20,7 +21,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument(
     "--host", type=str, default="192.168.8.233", required=False, help="host ip, localhost, 0.0.0.0"
 )
-parser.add_argument("--port", type=int, default=30095, required=False, help="grpc server port")
+parser.add_argument("--port", type=int, default=10095, required=False, help="grpc server port")
 parser.add_argument("--chunk_size", type=str, default="5, 10, 5", help="chunk")
 parser.add_argument("--encoder_chunk_look_back", type=int, default=4, help="chunk")
 parser.add_argument("--decoder_chunk_look_back", type=int, default=0, help="chunk")
@@ -32,7 +33,7 @@ parser.add_argument("--send_without_sleep",action="store_true",default=True, hel
 parser.add_argument("--thread_num", type=int, default=1, help="thread_num")
 parser.add_argument("--words_max_print", type=int, default=10000, help="chunk")
 parser.add_argument("--output_dir", type=str, default=None, help="output_dir")
-parser.add_argument("--ssl", type=int, default=1, help="1 for ssl connect, 0 for no ssl")
+parser.add_argument("--ssl", type=int, default=0, help="1 for ssl connect, 0 for no ssl")
 parser.add_argument("--use_itn", type=int, default=1, help="1 for using itn, 0 for not itn")
 parser.add_argument("--mode", type=str, default="2pass", help="offline, online, 2pass")
 
@@ -40,7 +41,7 @@ args = parser.parse_args()
 args.chunk_size = [int(x) for x in args.chunk_size.split(",")]
 print(args)
 # voices = asyncio.Queue()
-from queue import Queue
+
 
 voices = Queue()
 offline_msg_done = False
@@ -118,14 +119,12 @@ async def record_microphone():
 
 
 async def record_from_scp(chunk_begin, chunk_size):
-    global voices
-    is_finished = False
     if args.audio_in.endswith(".scp"):
         f_scp = open(args.audio_in)
         wavs = f_scp.readlines()
     else:
         wavs = [args.audio_in]
-
+        print("wavs is ", wavs)
     # hotwords
     fst_dict = {}
     hotword_msg = ""
@@ -227,10 +226,10 @@ async def record_from_scp(chunk_begin, chunk_size):
         await asyncio.sleep(2)
     # offline model need to wait for message recved
 
-    if args.mode == "offline":
-        global offline_msg_done
-        while not offline_msg_done:
-            await asyncio.sleep(1)
+    
+    global offline_msg_done
+    while not offline_msg_done:
+        await asyncio.sleep(1)
 
     await websocket.close()
 
@@ -249,6 +248,7 @@ async def message(id):
 
             meg = await websocket.recv()
             meg = json.loads(meg)
+            print("message is ", meg)
             wav_name = meg.get("wav_name", "demo")
             text = meg["text"]
             timestamp = ""

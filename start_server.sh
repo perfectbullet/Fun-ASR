@@ -10,7 +10,7 @@ SERVER_SCRIPT="$PROJECT_DIR/run_server.py"
 
 # 日志配置
 LOG_DIR="$PROJECT_DIR/logs"
-TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
+TIMESTAMP=$(date +"%Y%m%d")
 LOG_FILE="$LOG_DIR/server_$TIMESTAMP.log"
 LOG_DIR="$PROJECT_DIR/logs"
 
@@ -117,4 +117,4 @@ echo ""
 echo "🌐 服务地址: ws://0.0.0.0:10095"
 echo ""
 echo "📖 查看最新日志:"
-echo "   tail -20 $LOG_FILE"
+echo "   tail -n20 -f $LOG_FILE"

@@ -136,9 +136,6 @@ class ASREngine:
     def process_final(
         self,
         audio_tensor: torch.Tensor,
-        hotwords: Optional[str] = None,
-        itn: bool = True,
-        language: str = "中文"
     ) -> str:
         """
         完整音频识别，返回最终纠正结果
@@ -155,10 +152,8 @@ class ASREngine:
             识别文本
         """
         self._load_model()
-
         # 从文件加载热词
         hotwords = self._load_hotwords_from_file()
-        # hotwords = ["不等式", "求函数", "化简", "已知函数", "集合", "打断一下", "设函数", "已知"]
         logger.info(f"hotwords_list len is {len(hotwords)}")
         try:
             results, meta_data = self.model.inference(
@@ -187,9 +182,9 @@ class ASREngine:
         """
         try:
             with open(filepath, "r", encoding="utf-8") as f:
-                hotwords = [line.strip() for line in f if line.strip()]
+                hotwords = {line.strip() for line in f if line.strip()}
             logger.info(f"Loaded {len(hotwords)} hotwords from {filepath}")
-            return hotwords
+            return list(hotwords)
         except FileNotFoundError:
             logger.warning(f"Hotwords file {filepath} not found, using empty list")
             return []
