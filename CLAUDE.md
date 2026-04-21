@@ -6,17 +6,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Fun-ASR is an end-to-end speech recognition large model by Tongyi Lab supporting 31 languages including Chinese dialects, English, Japanese, Korean, Vietnamese, and more. The 800M parameter model is trained on tens of millions of hours of speech data.
 
+This repository includes both the core model implementation and a production-ready WebSocket server for real-time streaming ASR.
+
 ## Environment Setup
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Key dependencies: `torch>=2.9.0`, `transformers>=4.51.3`, `funasr>=1.3.0`
+Key dependencies: `torch>=2.9.0`, `transformers>=4.51.3`, `funasr>=1.3.0`, `fastapi`, `uvicorn`
 
 ## Model Architecture
 
-The model (`FunASRNano` in `model.py`) consists of three components:
+The model (`FunASRNano` in [model.py](model.py)) consists of three components:
 - **Audio Encoder**: FunASR encoder for audio feature extraction
 - **Audio Adaptor**: Bridges audio encoder output to LLM dimension
 - **LLM**: Qwen-based causal language model for text generation
@@ -47,7 +49,11 @@ m, kwargs = FunASRNano.from_pretrained(model=model_dir, device="cuda:0")
 res = m.inference(data_in=[wav_path], **kwargs)
 ```
 
-See `demo1.py` and `demo2.py` for complete examples.
+### Demo scripts
+
+- **[demo_inference_funasrnano.py](demo_inference_funasrnano.py)**: Batch inference on audio files with hotwords
+- `demo1.py`: Basic usage example
+- `demo2.py`: Streaming recognition example
 
 ## Data Preparation
 
@@ -106,3 +112,55 @@ compute-wer data/val_norm.txt output_norm.txt cer.txt
 
 - `Fun-ASR-Nano-2512`: Chinese, English, Japanese (800M params)
 - `Fun-ASR-MLT-Nano-2512`: 31 languages including Korean, Vietnamese, Thai, etc. (800M params)
+
+## WebSocket Server
+
+The project includes a production-ready WebSocket server for real-time streaming ASR with 2-pass recognition:
+
+### Architecture
+
+The server ([server/](server/)) consists of:
+- **[websocket_server.py](server/websocket_server.py)**: Main WebSocket handler implementing 2-pass mode
+- **[asr_engine.py](server/asr_engine.py)**: ASR model wrapper with lazy loading
+- **[vad_processor.py](server/vad_processor.py)**: Voice Activity Detection using fsmn-vad (singleton pattern)
+- **[connection_manager.py](server/connection_manager.py)**: Per-connection state management
+- **[audio_buffer.py](server/audio_buffer.py)**: Audio chunking and buffering (0.72s chunks)
+- **[protocol.py](server/protocol.py)**: FunASR protocol encoding/decoding
+- **[config.py](server/config.py)**: Server configuration
+
+### 2-Pass Mode
+
+- **Online Pass**: Streaming intermediate results every 0.72s
+- **Offline Pass**: Final corrected result after speech ends (VAD or client signal)
+
+### Running the Server
+
+```bash
+# Start server (background, with logs)
+bash start_server.sh
+
+# Stop server
+bash stop_server.sh
+
+# Restart server
+bash restart_server.sh
+```
+
+Or directly:
+```bash
+python run_server.py --host 0.0.0.0 --port 10095 --device cuda:0
+```
+
+### Server Configuration
+
+Edit [server/config.py](server/config.py):
+- `PORT`: WebSocket server port (default: 10095)
+- `MODEL_DIR`: Path to Fun-ASR-Nano-2512 model
+- `DEVICE`: CUDA device
+- `CHUNK_DURATION`: Streaming chunk size in seconds (default: 0.72)
+- `VAD_MAX_END_SILENCE_TIME`: Silence duration to trigger speech end (ms)
+- `MAX_CONCURRENT`: Maximum concurrent inference requests
+
+### Hotwords
+
+Hotwords are loaded from `math_keywords_weighted.txt` (one word per line). The ASR engine uses these for biasing recognition toward domain-specific terms.

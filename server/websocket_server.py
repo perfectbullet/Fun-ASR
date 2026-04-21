@@ -3,6 +3,10 @@ WebSocket 服务主入口
 
 实现 2pass 模式的 WebSocket 语音识别服务
 """
+import os
+import wave
+import numpy as np
+from datetime import datetime
 from fastapi import WebSocket, WebSocketDisconnect
 
 from .asr_engine import ASREngine
@@ -194,6 +198,24 @@ class WebSocketServer:
         """
         # 获取完整音频
         full_audio = state.audio_buffer.get_all_cumulative()
+
+        # 【调试】保存完整音频到文件
+        try:
+            debug_dir = "full_audio"
+            os.makedirs(debug_dir, exist_ok=True)
+            timestamp = datetime.now().strftime("%Y-%m-%d-%H-%M-%S")
+            wav_filename = os.path.join(debug_dir, f"{timestamp}.wav")
+
+            audio_np = full_audio.cpu().numpy()
+            with wave.open(wav_filename, 'wb') as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(16000)
+                audio_int16 = (audio_np * 32768).astype(np.int16) if audio_np.max() <= 1.0 else audio_np.astype(np.int16)
+                wf.writeframes(audio_int16.tobytes())
+            logger.info(f"[DEBUG] Saved full audio to {wav_filename}")
+        except Exception as e:
+            logger.error(f"[DEBUG] Failed to save audio: {e}")
 
         # 如果音频太短，不处理
         if full_audio.numel() == 0:

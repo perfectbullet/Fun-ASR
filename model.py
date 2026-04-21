@@ -742,6 +742,7 @@ class FunASRNano(nn.Module):
         model, kwargs = AutoModel.build_model(
             model=model, 
             trust_remote_code=False,
+            disable_update=True,
             **kwargs
         )
 
