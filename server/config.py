@@ -17,7 +17,7 @@ class ServerConfig:
     DEVICE = "cuda:0"
 
     # 并发控制
-    MAX_CONCURRENT = 4  # 最大并发推理数
+    MAX_CONCURRENT = 2  # 最大并发推理数
 
     # 音频配置
     SAMPLE_RATE = 16000
